@@ -1,0 +1,233 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BATTLE GROUND</title>
+<style>
+body{margin:0;background:#17221c;color:white;font-family:Arial;text-align:center}
+h2{color:#00ff88;margin:10px}
+canvas{width:100%;max-width:850px;background:#52744a;display:block;margin:auto;touch-action:none}
+button{padding:13px;margin:4px;border:0;border-radius:10px;background:#00aa70;color:white;font-weight:bold}
+</style>
+</head>
+<body>
+<h2>🔫 BATTLE GROUND</h2>
+<p>❤️ <span id="hp">100</span> | 🪙 <span id="money">0</span> | 💀 <span id="kills">0</span></p>
+<canvas id="game" width="850" height="500"></canvas>
+<div>
+<button id="up">⬆️</button><br>
+<button id="left">⬅️</button>
+<button id="down">⬇️</button>
+<button id="right">➡️</button>
+<button onclick="shoot()">🔫 СТРЕЛЯТЬ</button>
+</div>
+<button onclick="buy()">🛒 УЛУЧШИТЬ ОРУЖИЕ (30)</button>
+<button onclick="restart()">🔄 ЗАНОВО</button>
+
+<script>
+const c=document.getElementById("game");
+const ctx=c.getContext("2d");
+
+let player,enemies,bullets,particles;
+let hp,money,kills,damage,over;
+let keys={};
+
+function restart(){
+ player={x:400,y:250};
+ enemies=[];bullets=[];particles=[];
+ hp=100;money=0;kills=0;damage=25;over=false;
+}
+function person(x,y,color,angle,isPlayer=false){
+ ctx.save();
+ ctx.translate(x,y);
+ ctx.rotate(angle);
+
+ // Тень
+ ctx.fillStyle="#263b27";
+ ctx.beginPath();ctx.ellipse(0,15,15,7,0,0,7);ctx.fill();
+
+ // Ноги
+ ctx.strokeStyle="#202b35";ctx.lineWidth=7;
+ ctx.beginPath();
+ ctx.moveTo(-5,5);ctx.lineTo(-9,16);
+ ctx.moveTo(5,5);ctx.lineTo(9,16);
+ ctx.stroke();
+
+ // Тело
+ ctx.fillStyle=color;
+ ctx.fillRect(-10,-9,20,23);
+
+ // Жилет
+ ctx.fillStyle=isPlayer?"#145b99":"#851d1d";
+ ctx.fillRect(-8,-7,16,15);
+
+ // Голова
+ ctx.fillStyle="#e6b38a";
+ ctx.beginPath();ctx.arc(0,-17,8,0,7);ctx.fill();
+
+ // Каска
+ ctx.fillStyle=isPlayer?"#176cc4":"#a22b2b";
+ ctx.beginPath();ctx.arc(0,-19,9,Math.PI,0);ctx.fill();
+ ctx.fillRect(-9,-19,18,3);
+
+ // Руки
+ ctx.strokeStyle="#e6b38a";ctx.lineWidth=5;
+ ctx.beginPath();
+ ctx.moveTo(-9,-4);ctx.lineTo(-15,3);
+ ctx.moveTo(9,-4);ctx.lineTo(15,3);
+ ctx.stroke();
+
+ // Автомат
+ ctx.fillStyle="#171717";
+ ctx.fillRect(7,-2,24,5);
+ ctx.fillStyle="#aaa";
+ ctx.fillRect(24,-1,10,2);
+
+ ctx.restore();
+}
+
+function spawn(){
+ if(!over&&enemies.length<7){
+  let a=Math.random()*Math.PI*2;
+  enemies.push({
+   x:400+Math.cos(a)*390,
+   y:250+Math.sin(a)*210,
+   hp:50,speed:0.8+Math.random()*0.6
+  });
+ }
+}
+setInterval(spawn,1800);
+
+function shoot(){
+ if(over)return;
+ let target=enemies[0];
+ if(!target)return;
+ let dx=target.x-player.x;
+ let dy=target.y-player.y;
+ let d=Math.hypot(dx,dy);
+ bullets.push({
+  x:player.x,y:player.y,
+  vx:dx/d*9,vy:dy/d*9
+ });
+ for(let i=0;i<5;i++){
+  particles.push({x:player.x,y:player.y,vx:Math.random()*4-2,vy:Math.random()*4-2,life:10});
+ }
+}
+
+function buy(){
+ if(money>=30){
+  money-=30;damage+=25;
+ }else alert("Недостаточно монет!");
+}
+
+function drawMap(){
+ ctx.fillStyle="#52744a";ctx.fillRect(0,0,850,500);
+
+ // Дороги
+ ctx.fillStyle="#777";
+ ctx.fillRect(0,205,850,90);
+ ctx.fillRect(370,0,100,500);
+
+ // Дома
+ [[30,30],[650,30],[30,365],[650,365]].forEach(([x,y])=>{
+  ctx.fillStyle="#403d36";ctx.fillRect(x+8,y+8,125,95);
+  ctx.fillStyle="#c3a47c";ctx.fillRect(x,y,125,95);
+  ctx.fillStyle="#70533d";ctx.fillRect(x+40,y+30,35,40);
+  ctx.fillStyle="#555";ctx.fillRect(x+8,y+8,125,8);
+ });
+}
+
+function update(){
+ ctx.clearRect(0,0,850,500);
+ drawMap();
+
+ if(keys.up)player.y-=3;
+ if(keys.down)player.y+=3;
+ if(keys.left)player.x-=3;
+ if(keys.right)player.x+=3;
+ player.x=Math.max(15,Math.min(835,player.x));
+ player.y=Math.max(20,Math.min(480,player.y));
+
+ enemies.forEach(e=>{
+  let dx=player.x-e.x,dy=player.y-e.y;
+  let d=Math.hypot(dx,dy);
+  let a=Math.atan2(dy,dx);
+  if(d>28){e.x+=Math.cos(a)*e.speed;e.y+=Math.sin(a)*e.speed;}
+  else hp-=0.12;
+  person(e.x,e.y,"#bd3030",a);
+ });
+
+ let target=enemies[0];
+ let angle=target?Math.atan2(target.y-player.y,target.x-player.x):0;
+ person(player.x,player.y,"#247de0",angle,true);
+
+ bullets.forEach(b=>{
+  b.x+=b.vx;b.y+=b.vy;
+  ctx.fillStyle="#ffe45c";
+  ctx.beginPath();ctx.arc(b.x,b.y,5,0,7);ctx.fill();
+  enemies.forEach(e=>{
+   if(Math.hypot(b.x-e.x,b.y-e.y)<17&&!b.hit){
+    e.hp-=damage;b.hit=true;
+    if(e.hp<=0){
+     e.dead=true;money+=10;kills++;
+    }
+   }
+  });
+ });
+
+ bullets=bullets.filter(b=>!b.hit&&b.x>0&&b.x<850&&b.y>0&&b.y<500);
+ enemies=enemies.filter(e=>!e.dead);
+
+ particles.forEach(p=>{
+  p.x+=p.vx;p.y+=p.vy;p.life--;
+  ctx.fillStyle="orange";ctx.fillRect(p.x,p.y,4,4);
+ });
+ particles=particles.filter(p=>p.life>0);
+
+ document.getElementById("hp").textContent=Math.max(0,Math.floor(hp));
+ document.getElementById("money").textContent=money;
+ document.getElementById("kills").textContent=kills;
+
+ if(hp<=0){
+  over=true;
+  ctx.fillStyle="rgba(0,0,0,.8)";
+  ctx.fillRect(200,160,450,170);
+  ctx.fillStyle="red";ctx.font="48px Arial";
+  ctx.fillText("GAME OVER",270,225);
+  ctx.fillStyle="white";ctx.font="22px Arial";
+  ctx.fillText("Убийства: "+kills,340,270);
+  return;
+ }
+ requestAnimationFrame(update);
+}
+
+function control(id,key){
+ let b=document.getElementById(id);
+ b.addEventListener("pointerdown",e=>{e.preventDefault();keys[key]=true});
+ b.addEventListener("pointerup",()=>keys[key]=false);
+ b.addEventListener("pointerleave",()=>keys[key]=false);
+ b.addEventListener("pointercancel",()=>keys[key]=false);
+}
+control("up","up");control("down","down");
+control("left","left");control("right","right");
+
+document.addEventListener("keydown",e=>{
+ if(e.key==="ArrowUp"||e.key==="w")keys.up=true;
+ if(e.key==="ArrowDown"||e.key==="s")keys.down=true;
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
+});
+document.addEventListener("keyup",e=>{
+ if(e.key==="ArrowUp"||e.key==="w")keys.up=false;
+ if(e.key==="ArrowDown"||e.key==="s")keys.down=false;
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
+});
+
+restart();
+update();
+</script>
+</body>
+</html>
